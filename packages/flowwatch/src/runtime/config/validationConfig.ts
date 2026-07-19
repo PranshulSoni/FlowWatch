@@ -7,7 +7,9 @@ export function validateConfig(config: unknown): FlowwatchConfig{
 
   validateDbConfig(config.db)
   validateRedisConfig(config.redis)
-  validateElasticsearchConfig(config.elasticsearch)
+  if (config.elasticsearch !== undefined) {
+    validateElasticsearchConfig(config.elasticsearch)
+  }
   validateDashboardConfig(config.dashboard)
   validateWorkerConfig(config.worker)
   validateMigrationsConfig(config.migrations)

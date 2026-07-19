@@ -236,6 +236,7 @@
             const s = escapeHtml(status);
             if (status === "completed" || status === "ok") return `<span class="badge ok"><span class="dot"></span>${s}</span>`;
             if (status === "running" || status === "queued" || status === "degraded") return `<span class="badge warn"><span class="dot"></span>${s}</span>`;
+            if (status === "disabled") return `<span class="badge info"><span class="dot"></span>${s}</span>`;
             return `<span class="badge bad"><span class="dot"></span>${s}</span>`;
         }
 

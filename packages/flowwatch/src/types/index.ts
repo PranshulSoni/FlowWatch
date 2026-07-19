@@ -4,7 +4,7 @@ import type { Request } from "express"
 export interface FlowwatchConfig {
     db: PoolConfig
     redis: FlowwatchRedisConfig
-    elasticsearch: FlowwatchElasticsearchConfig
+    elasticsearch?: FlowwatchElasticsearchConfig
     dashboard?: FlowwatchDashboardConfig
     worker?: boolean | FlowwatchWorkerConfig
     migrations?: FlowwatchMigrationConfig
@@ -113,7 +113,7 @@ export interface FlowwatchAuthConfig {
 export interface NormalizedFlowwatchConfig {
     db: PoolConfig
     redis: FlowwatchRedisConfig
-    elasticsearch: FlowwatchElasticsearchConfig
+    elasticsearch?: FlowwatchElasticsearchConfig
     dashboard: Required<Pick<FlowwatchDashboardConfig, "path" | "enabled">> & Pick<FlowwatchDashboardConfig, "token" | "auth">
     worker: Required<FlowwatchWorkerConfig>
     migrations: Required<FlowwatchMigrationConfig>

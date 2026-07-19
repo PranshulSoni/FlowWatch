@@ -34,7 +34,7 @@ export interface TraceEngine {
 
 export interface TraceEngineOptions {
     pool: Pool
-    elasticsearchClient: Client
+    elasticsearchClient: Client | null
 }
 
 export function createTraceEngine(options: TraceEngineOptions): TraceEngine {
@@ -91,7 +91,7 @@ export async function startSpan(pool: Pool, name: string, type: TraceSpanType, o
     }
 }
 
-export async function endSpan(pool: Pool, elasticsearchClient: Client, span: ActiveTraceSpan | undefined, status: TraceStatus, options: EndSpanOptions = {}): Promise<void> {
+export async function endSpan(pool: Pool, elasticsearchClient: Client | null, span: ActiveTraceSpan | undefined, status: TraceStatus, options: EndSpanOptions = {}): Promise<void> {
     if (!span) {
         return
     }
@@ -107,11 +107,13 @@ export async function endSpan(pool: Pool, elasticsearchClient: Client, span: Act
         return
     }
 
-    try {
-        await indexTraceSpan(elasticsearchClient, finishedSpan)
-    }
-    catch (traceIndexingFailure) {
-        logger.warn({ err: traceIndexingFailure }, "Failed to index trace span")
+    if (elasticsearchClient) {
+        try {
+            await indexTraceSpan(elasticsearchClient, finishedSpan)
+        }
+        catch (traceIndexingFailure) {
+            logger.warn({ err: traceIndexingFailure }, "Failed to index trace span")
+        }
     }
 }
 

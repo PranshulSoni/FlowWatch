@@ -6,6 +6,9 @@ import { test } from "node:test"
 import { fileURLToPath, pathToFileURL } from "node:url"
 
 const repoRoot = resolve(fileURLToPath(new URL("..", import.meta.url)))
+
+delete process.env.FLOWWATCH_GROQ_API_KEY
+delete process.env.GROQ_API_KEY
 const dashboardHtmlPath = join(repoRoot, "packages/flowwatch/src/dashboard/static/dashboard.html")
 const dashboardCssPath = join(repoRoot, "packages/flowwatch/src/dashboard/static/dashboard.css")
 const dashboardJsPath = join(repoRoot, "packages/flowwatch/src/dashboard/static/dashboard.js")

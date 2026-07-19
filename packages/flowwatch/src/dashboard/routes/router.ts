@@ -52,11 +52,11 @@ interface DashboardRouterOptions {
     config: NormalizedFlowwatchConfig
     postgresPool: Pool
     redisClient: Redis
-    elasticsearchClient: Client
+    elasticsearchClient: Client | null
 }
 
 /** Capture an AI error into the Flowwatch error store and surface a meaningful response */
-async function handleAiError(engineOptions: { pool: Pool; elasticsearchClient: Client }, res: any, error: unknown, route: string): Promise<void> {
+async function handleAiError(engineOptions: { pool: Pool; elasticsearchClient: Client | null }, res: any, error: unknown, route: string): Promise<void> {
     const err = error instanceof Error ? error : new Error(String(error))
     const msg = err.message
 
@@ -367,7 +367,7 @@ export function createDashboardRouter(options: DashboardRouterOptions): Router {
             ])
 
             res.json({
-                status: postgres.status === "ok" && redis.status === "ok" && elasticsearch.status === "ok" ? "ok" : "degraded",
+                status: postgres.status === "ok" && redis.status === "ok" && (elasticsearch.status === "ok" || elasticsearch.status === "disabled") ? "ok" : "degraded",
                 serviceName: config.runtime.serviceName,
                 checks: {
                     postgres,

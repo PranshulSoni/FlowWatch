@@ -12,8 +12,8 @@
     "test": "tests"
   },
   "scripts": {
-    "build": "npm run build --workspace flowwatch",
-    "test": "npm run build --workspace flowwatch && node --test tests/*.test.mjs"
+    "build": "npm run build --workspace @pranshulsoni/flowwatch",
+    "test": "npm run build --workspace @pranshulsoni/flowwatch && node --test tests/*.test.mjs"
   },
   "repository": {
     "type": "git",

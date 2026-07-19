@@ -21,7 +21,7 @@ export interface NormalizedError {
 
 export interface ErrorEngineOptions {
     pool: Pool
-    elasticsearchClient: Client
+    elasticsearchClient: Client | null
 }
 
 export interface CaptureErrorOptions {
@@ -95,11 +95,13 @@ export async function captureError(engineOptions: ErrorEngineOptions,error: unkn
             occurredAt: captureOptions.occurredAt,
         })
 
-        try {
-            await indexError(engineOptions.elasticsearchClient, storedError)
-        }
-        catch (errorIndexingFailure) {
-            logger.warn({ err: errorIndexingFailure }, "Failed to index error")
+        if (engineOptions.elasticsearchClient) {
+            try {
+                await indexError(engineOptions.elasticsearchClient, storedError)
+            }
+            catch (errorIndexingFailure) {
+                logger.warn({ err: errorIndexingFailure }, "Failed to index error")
+            }
         }
 
         return storedError

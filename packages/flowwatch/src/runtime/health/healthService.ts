@@ -43,20 +43,26 @@ export async function checkRedisHealth(redisClient: Redis) {
     }
 }
 
-export async function checkElasticsearchHealth(elasticsearchClient: Client) {
+export async function checkElasticsearchHealth(elasticsearchClient: Client | null) {
+    if (!elasticsearchClient) {
+        return {
+            status: "disabled" as const,
+            latencyMs: 0
+        }
+    }
     const startedAt = Date.now()
 
     try {
         await elasticsearchClient.ping()
 
         return {
-            status: "ok",
+            status: "ok" as const,
             latencyMs: Date.now() - startedAt
         }
     }
     catch (error) {
         return {
-            status: "error",
+            status: "error" as const,
             message: error instanceof Error ? error.message : "Unknown error"
         }
     }

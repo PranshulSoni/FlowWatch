@@ -155,7 +155,9 @@ export async function createFlowwatch(config: FlowwatchConfig): Promise<Flowwatc
         await runMigrations(postgresPool, migrations);
     }
     const redisClient = createRedisClient(normalizedConfig.redis.url)
-    const elasticsearchClient = createElasticsearchClient(normalizedConfig.elasticsearch.node)
+    const elasticsearchClient = normalizedConfig.elasticsearch?.node
+        ? createElasticsearchClient(normalizedConfig.elasticsearch.node)
+        : null
 
     // BullMQ requires Redis ≥ 5. Gracefully degrade on older versions.
     let workflowQueue: ReturnType<typeof createWorkflowQueue> | null = null
@@ -190,7 +192,9 @@ export async function createFlowwatch(config: FlowwatchConfig): Promise<Flowwatc
         return captureError(errorEngineOptions, error, options)
     }
     const flagEngine = createFlagEngine(postgresPool, traceEngine, captureFlowwatchError, redisClient)
-    await createMissingMappings(elasticsearchClient)
+    if (elasticsearchClient) {
+        await createMissingMappings(elasticsearchClient)
+    }
 
     const secretStore = { current: validConfig.auth?.jwtSecret ?? "" }
 
@@ -285,7 +289,9 @@ export async function createFlowwatch(config: FlowwatchConfig): Promise<Flowwatc
         }
         await redisClient.quit()
         await postgresPool.end()
-        await elasticsearchClient.close()
+        if (elasticsearchClient) {
+            await elasticsearchClient.close()
+        }
     }
 
     const dashboard = createDashboardRouter({

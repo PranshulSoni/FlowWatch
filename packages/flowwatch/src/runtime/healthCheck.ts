@@ -9,7 +9,7 @@ export interface HealthCheckResult {
     checks: {
         postgres: { status: "ok" | "down"; latencyMs: number }
         redis: { status: "ok" | "down"; latencyMs: number }
-        elasticsearch: { status: "ok" | "down"; latencyMs: number }
+        elasticsearch: { status: "ok" | "down" | "disabled"; latencyMs: number }
     }
 }
 
@@ -33,7 +33,10 @@ async function pingRedis(redis: Redis): Promise<{ status: "ok" | "down"; latency
     }
 }
 
-async function pingElasticsearch(client: Client): Promise<{ status: "ok" | "down"; latencyMs: number }> {
+async function pingElasticsearch(client: Client | null): Promise<{ status: "ok" | "down" | "disabled"; latencyMs: number }> {
+    if (!client) {
+        return { status: "disabled", latencyMs: 0 }
+    }
     const start = Date.now()
     try {
         await client.ping()
@@ -43,7 +46,7 @@ async function pingElasticsearch(client: Client): Promise<{ status: "ok" | "down
     }
 }
 
-export function createHealthRouter(pool: Pool, redis: Redis, elasticsearch: Client): Router {
+export function createHealthRouter(pool: Pool, redis: Redis, elasticsearch: Client | null): Router {
     const router = Router()
 
     router.get("/", async (_req, res) => {

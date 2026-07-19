@@ -8,9 +8,9 @@ export async function normalizeConfig(config: FlowwatchConfig): Promise<Normaliz
         redis: {
             url: config.redis.url,
         },
-        elasticsearch: {
+        elasticsearch: config.elasticsearch ? {
             node: config.elasticsearch.node,
-        },
+        } : undefined,
         dashboard: {
             path: config.dashboard?.path ?? "/flowwatch",
             enabled: config.dashboard?.enabled ?? true,
