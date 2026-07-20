@@ -35,7 +35,10 @@ function validateRedisConfig(redis: unknown){
   }
 }
 
-function validateElasticsearchConfig(elasticsearch:unknown){
+function validateElasticsearchConfig(elasticsearch: unknown) {
+  if (!elasticsearch) {
+    return;
+  }
   if (!isObject(elasticsearch)) {
     throw new Error("config elasticsearch must be an object")
   }
