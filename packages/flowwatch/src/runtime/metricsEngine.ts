@@ -4,6 +4,9 @@ import type { RequestHandler } from "express"
 export interface MetricsEngine {
   middleware: RequestHandler
   handler: RequestHandler
+  snapshot: () => Promise<string>
+  counter: (name: string, help?: string) => Counter<string>
+  histogram: (name: string, help?: string, buckets?: number[]) => Histogram<string>
 }
 
 export function createMetricsEngine(): MetricsEngine {
@@ -25,6 +28,27 @@ export function createMetricsEngine(): MetricsEngine {
     registers: [registry]
   })
 
+  const counters = new Map<string, Counter<string>>()
+  const histograms = new Map<string, Histogram<string>>()
+
+  const counter = (name: string, help = `Custom counter ${name}`) => {
+    const existing = counters.get(name)
+    if (existing) return existing
+
+    const metric = new Counter({ name, help, registers: [registry] })
+    counters.set(name, metric)
+    return metric
+  }
+
+  const histogram = (name: string, help = `Custom histogram ${name}`, buckets = [0.005, 0.01, 0.025, 0.05, 0.1, 0.25, 0.5, 1, 2.5, 5]) => {
+    const existing = histograms.get(name)
+    if (existing) return existing
+
+    const metric = new Histogram({ name, help, buckets, registers: [registry] })
+    histograms.set(name, metric)
+    return metric
+  }
+
   const middleware: RequestHandler = (req, res, next) => {
     const start = Date.now()
     res.on("finish", () => {
@@ -36,10 +60,12 @@ export function createMetricsEngine(): MetricsEngine {
     next()
   }
 
+  const snapshot = () => registry.metrics()
+
   const handler: RequestHandler = async (_req, res) => {
     res.set("Content-Type", registry.contentType)
-    res.send(await registry.metrics())
+    res.send(await snapshot())
   }
 
-  return { middleware, handler }
+  return { middleware, handler, snapshot, counter, histogram }
 }

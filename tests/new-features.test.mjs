@@ -69,6 +69,17 @@ test("Metrics Engine - creates Express middleware and metrics handler", async ()
 
     assert.equal(typeof metricsEngine.middleware, "function")
     assert.equal(typeof metricsEngine.handler, "function")
+    assert.equal(typeof metricsEngine.counter, "function")
+    assert.equal(typeof metricsEngine.histogram, "function")
+
+    const ordersCreated = metricsEngine.counter("orders_created_total", "Orders created")
+    const paymentDuration = metricsEngine.histogram("payment_duration_seconds", "Payment duration")
+    ordersCreated.inc()
+    paymentDuration.observe(0.2)
+
+    const snapshot = await metricsEngine.snapshot()
+    assert.match(snapshot, /orders_created_total 1/)
+    assert.match(snapshot, /payment_duration_seconds_bucket/)
 })
 
 test("Auto-Instrumentation - records database queries and HTTP fetches", async () => {

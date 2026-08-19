@@ -299,6 +299,8 @@ export async function createFlowwatch(config: FlowwatchConfig): Promise<Flowwatc
         postgresPool,
         redisClient,
         elasticsearchClient,
+        logStore,
+        metrics: metricsEngine,
     })
 
     return {

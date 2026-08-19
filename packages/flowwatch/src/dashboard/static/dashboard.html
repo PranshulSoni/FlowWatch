@@ -49,6 +49,12 @@
                 <button class="nav-button" data-page-button="traces"><span class="nav-icon"><svg viewBox="0 0 24 24">
                             <path d="M4 12h4l3-7 3 14 3-7h3" />
                         </svg></span><span class="nav-label">Traces</span></button>
+                <button class="nav-button" data-page-button="logs"><span class="nav-icon"><svg viewBox="0 0 24 24">
+                            <path d="M5 4h14v16H5zM8 8h8M8 12h8M8 16h5" />
+                        </svg></span><span class="nav-label">Logs</span></button>
+                <button class="nav-button" data-page-button="metrics"><span class="nav-icon"><svg viewBox="0 0 24 24">
+                            <path d="M4 19V5m0 14h16M8 15l3-4 3 2 5-7" />
+                        </svg></span><span class="nav-label">Metrics</span></button>
                 <button class="nav-button" data-page-button="ai-insights"><span class="nav-icon"><svg
                             viewBox="0 0 24 24">
                             <path
@@ -450,6 +456,54 @@
                                     </tr>
                                 </thead>
                                 <tbody id="trace-table"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="page-logs" class="page">
+                    <div class="page-header">
+                        <div>
+                            <h1 class="page-title">Logs</h1>
+                            <div class="page-meta">Structured application logs persisted in the Flowwatch log store.</div>
+                        </div>
+                    </div>
+                    <div class="filters">
+                        <input id="log-search" class="search" type="search" placeholder="Search log messages">
+                        <select id="log-level-filter" class="select">
+                            <option value="all">All levels</option>
+                            <option value="trace">Trace</option>
+                            <option value="debug">Debug</option>
+                            <option value="info">Info</option>
+                            <option value="warn">Warn</option>
+                            <option value="error">Error</option>
+                            <option value="fatal">Fatal</option>
+                        </select>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-header"><div class="panel-title">Structured logs</div></div>
+                        <div class="table-wrap">
+                            <table>
+                                <thead><tr><th>Level</th><th>Message</th><th>Metadata</th><th class="right">Time</th></tr></thead>
+                                <tbody id="log-table"></tbody>
+                            </table>
+                        </div>
+                    </div>
+                </section>
+
+                <section id="page-metrics" class="page">
+                    <div class="page-header">
+                        <div>
+                            <h1 class="page-title">Metrics</h1>
+                            <div class="page-meta">Prometheus metrics emitted by this Flowwatch instance.</div>
+                        </div>
+                    </div>
+                    <div class="panel">
+                        <div class="panel-header"><div class="panel-title">Live metrics snapshot</div></div>
+                        <div class="table-wrap">
+                            <table>
+                                <thead><tr><th>Metric</th><th>Value</th></tr></thead>
+                                <tbody id="metrics-table"></tbody>
                             </table>
                         </div>
                     </div>

@@ -4,6 +4,8 @@
             flags: [],
             errors: [],
             traces: [],
+            logs: [],
+            metrics: "",
             health: [],
             serviceName: "-",
             environment: "-",
@@ -211,6 +213,8 @@
                 state.flags = (data.flags || []).map(normalizeFlag);
                 state.errors = (data.errors || []).map(normalizeError);
                 state.traces = (data.traces || []).map(normalizeTrace);
+                state.logs = data.logs || [];
+                state.metrics = data.metrics || "";
                 state.health = data.health || [];
                 state.apiBacked = true;
                 state.apiError = null;
@@ -221,6 +225,8 @@
                 state.flags = [];
                 state.errors = [];
                 state.traces = [];
+                state.logs = [];
+                state.metrics = "";
                 state.health = [];
                 state.serviceName = "-";
                 state.environment = "-";
@@ -899,6 +905,40 @@
             `;
         }
 
+        function renderLogs() {
+            const search = document.getElementById("log-search").value.toLowerCase();
+            const level = document.getElementById("log-level-filter").value;
+            const rows = state.logs.filter((log) => {
+                const levelMatch = level === "all" || log.level === level;
+                const textMatch = `${log.message} ${JSON.stringify(log.metadata || {})}`.toLowerCase().includes(search);
+                return levelMatch && textMatch;
+            });
+
+            document.getElementById("log-table").innerHTML = rows.length ? rows.map((log) => `
+                <tr>
+                    <td>${badgeForStatus(log.level === "info" ? "ok" : log.level)}</td>
+                    <td>${escapeHtml(log.message)}</td>
+                    <td class="mono">${escapeHtml(JSON.stringify(log.metadata || {}))}</td>
+                    <td class="right mono">${escapeHtml(formatTime(log.loggedAt))}</td>
+                </tr>
+            `).join("") : tableEmptyRow(4, "No log records", "Structured logs will appear after Flowwatch writes rows to flowwatch_logs.");
+        }
+
+        function renderMetrics() {
+            const rows = String(state.metrics || "").split(/\r?\n/)
+                .filter((line) => line && !line.startsWith("#"))
+                .map((line) => {
+                    const match = line.match(/^(\S+)\s+(.+)$/);
+                    return match ? { name: match[1], value: match[2] } : null;
+                })
+                .filter(Boolean)
+                .slice(0, 100);
+
+            document.getElementById("metrics-table").innerHTML = rows.length ? rows.map((metric) => `
+                <tr><td class="mono">${escapeHtml(metric.name)}</td><td class="right mono">${escapeHtml(metric.value)}</td></tr>
+            `).join("") : tableEmptyRow(2, "No metrics loaded", "Metrics will appear after the Flowwatch metrics engine is mounted.");
+        }
+
         function renderSettings() {
             const settings = state.settings || {};
             const dashboard = settings.dashboard || {};
@@ -1353,12 +1393,13 @@
                         content: message.content
                     }));
 
-                const response = await fetch(apiPath("ai-chat"), {
+                const response = await fetch(apiPath("ai-ask"), {
                     method: "POST",
                     headers: { "Content-Type": "application/json" },
                     body: JSON.stringify({
-                        message: text,
-                        history: history
+                        question: text,
+                        model: state.selectedGroqModel,
+                        history: history,
                     })
                 });
 
@@ -1367,7 +1408,7 @@
 
                 if (response.ok) {
                     const data = await response.json();
-                    state.aiMessages.push({ role: "ai", content: data.response || "No response returned." });
+                    state.aiMessages.push({ role: "ai", content: data.answer || "No response returned." });
                 } else {
                     const err = await response.json();
                     state.aiMessages.push({ role: "ai", content: `Error: ${err?.error?.message || "Failed to communicate with Groq API"}` });
@@ -1389,6 +1430,8 @@
             renderFlags();
             renderErrors();
             renderTraces();
+            renderLogs();
+            renderMetrics();
             renderHealth();
             renderSettings();
             renderAiPlaceholders();
@@ -1551,6 +1594,8 @@
         document.getElementById("error-search").addEventListener("input", renderErrors);
         document.getElementById("trace-status-filter").addEventListener("change", renderTraces);
         document.getElementById("trace-search").addEventListener("input", renderTraces);
+        document.getElementById("log-search").addEventListener("input", renderLogs);
+        document.getElementById("log-level-filter").addEventListener("change", renderLogs);
         document.getElementById("refresh-button").addEventListener("click", loadDashboardData);
         document.getElementById("open-flag-modal").addEventListener("click", () => flagModal.classList.add("open"));
         document.getElementById("close-flag-modal").addEventListener("click", () => flagModal.classList.remove("open"));

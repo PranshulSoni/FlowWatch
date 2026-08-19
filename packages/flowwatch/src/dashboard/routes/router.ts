@@ -5,6 +5,8 @@ import express, { json, Router } from "express"
 import type { Redis } from "ioredis"
 import type { Pool } from "pg"
 import type { NormalizedFlowwatchConfig } from "../../types/index.js"
+import type { LogStore } from "../../runtime/logStore.js"
+import type { MetricsEngine } from "../../runtime/metricsEngine.js"
 import { checkElasticsearchHealth, checkPostgresHealth, checkRedisHealth } from "../../runtime/health/healthService.js"
 import {
     createFlag,
@@ -37,6 +39,7 @@ import {
     serializeError,
     serializeExecution,
     serializeFlag,
+    serializeLog,
     serializeRule,
     serializeSettings,
     serializeTrace,
@@ -53,6 +56,8 @@ interface DashboardRouterOptions {
     postgresPool: Pool
     redisClient: Redis
     elasticsearchClient: Client | null
+    logStore?: Pick<LogStore, "query">
+    metrics?: Pick<MetricsEngine, "snapshot">
 }
 
 /** Capture an AI error into the Flowwatch error store and surface a meaningful response */
@@ -292,7 +297,7 @@ function getPagination(query: any): { page: number; limit: number } {
 
 export function createDashboardRouter(options: DashboardRouterOptions): Router {
     const router = Router()
-    const { config, postgresPool, redisClient, elasticsearchClient } = options
+    const { config, postgresPool, redisClient, elasticsearchClient, logStore, metrics } = options
 
     // Central dashboard error responder — logs, captures into the error store, and returns a generic 500
     const dashboardError = async (res: any, error?: unknown): Promise<void> => {
@@ -392,6 +397,8 @@ export function createDashboardRouter(options: DashboardRouterOptions): Router {
                 executionsResult,
                 tracesResult,
                 errorsResult,
+                logsResult,
+                metricsResult,
             ] = await Promise.all([
                 checkPostgresHealth(postgresPool),
                 checkRedisHealth(redisClient),
@@ -401,6 +408,8 @@ export function createDashboardRouter(options: DashboardRouterOptions): Router {
                 listWorkflowExecutions(postgresPool, 1, 50),
                 listRequestTraces(postgresPool, 1, 50),
                 listErrors(postgresPool, 1, 50),
+                logStore?.query({ limit: 50 }) ?? Promise.resolve([]),
+                metrics?.snapshot() ?? Promise.resolve(""),
             ])
 
             const flags = flagsResult.rows
@@ -433,6 +442,8 @@ export function createDashboardRouter(options: DashboardRouterOptions): Router {
                 flags: flags.map((flag) => serializeFlag(flag, flag.rule_count)),
                 errors: errorsRows.map(serializeError),
                 traces: traces.map((trace) => serializeTrace(trace, traceSpans.get(trace.id) || [])),
+                logs: logsResult.map(serializeLog),
+                metrics: metricsResult,
                 health: [
                     { name: "Postgres", status: postgres.status, latency: postgres.latencyMs, description: "Primary persistence for workflows, flags, traces, and errors." },
                     { name: "Redis", status: redis.status, latency: redis.latencyMs, description: "BullMQ queue transport and feature flag cache." },
@@ -450,6 +461,41 @@ export function createDashboardRouter(options: DashboardRouterOptions): Router {
         res.json({
             settings: serializeSettings(config),
         })
+    })
+
+    router.get("/api/logs", async (req, res) => {
+        try {
+            const { limit } = getPagination(req.query)
+            const level = typeof req.query.level === "string" ? req.query.level : undefined
+            const search = typeof req.query.search === "string" ? req.query.search : undefined
+            const sinceValue = typeof req.query.since === "string" ? new Date(req.query.since) : undefined
+            const since = sinceValue && !Number.isNaN(sinceValue.getTime()) ? sinceValue : undefined
+            const logs = logStore ? await logStore.query({ level, search, since, limit }) : []
+
+            res.json({
+                logs: logs.map(serializeLog),
+                total: logs.length,
+                page: 1,
+                limit,
+            })
+        }
+        catch (error) {
+            await dashboardError(res, error)
+        }
+    })
+
+    router.get("/api/metrics", async (_req, res) => {
+        try {
+            if (!metrics) {
+                res.status(503).json({ error: { code: "metrics_unavailable", message: "Metrics are not configured" } })
+                return
+            }
+
+            res.json({ metrics: await metrics.snapshot() })
+        }
+        catch (error) {
+            await dashboardError(res, error)
+        }
     })
 
     router.get("/api/ai-models", async (req, res) => {
@@ -688,12 +734,17 @@ export function createDashboardRouter(options: DashboardRouterOptions): Router {
                 })(),
             ])
 
+            const latestExecutionSteps = await listWorkflowStepExecutionsByExecutionIds(
+                postgresPool,
+                Array.from(latestByWorkflowMap.values()).map((execution) => execution.id)
+            )
+
             res.json({
                 workflows: allWorkflows.map((workflow) => {
                     const defSteps = steps.get(workflow.id) || []
                     const executionsForSummary = executions.rows
                     const latestExecution = latestByWorkflowMap.get(workflow.name)
-                    const latestSteps = latestExecution ? [] : []
+                    const latestSteps = latestExecution ? latestExecutionSteps.get(latestExecution.id) || [] : []
                     return serializeWorkflowSummary(workflow, executionsForSummary, defSteps, latestExecution, latestSteps)
                 }),
                 total: result.total,
@@ -723,11 +774,15 @@ export function createDashboardRouter(options: DashboardRouterOptions): Router {
                 return
             }
 
-            const [definitionSteps, executions, workflowSteps] = await Promise.all([
+            const [definitionSteps, executions] = await Promise.all([
                 listWorkflowStepsByWorkflowIds(postgresPool, [workflow.id]),
                 listWorkflowExecutionsByWorkflowName(postgresPool, req.params.workflowName, 50),
-                listWorkflowStepExecutionsByExecutionIds(postgresPool, []),
             ])
+
+            const workflowSteps = await listWorkflowStepExecutionsByExecutionIds(
+                postgresPool,
+                executions.map((execution) => execution.id)
+            )
 
             const latestExecutionResult = await listWorkflowExecutionsByWorkflowName(postgresPool, req.params.workflowName, 1)
             const latestExecution = latestExecutionResult[0] || null
@@ -905,6 +960,10 @@ export function createDashboardRouter(options: DashboardRouterOptions): Router {
     const aiAskSchema = z.object({
         question: z.string().min(1).max(2000),
         model: z.string().min(1).max(256).optional(),
+        history: z.array(z.object({
+            role: z.enum(["user", "assistant"]),
+            content: z.string().max(2000),
+        })).max(20).optional(),
     })
 
     router.post("/api/ai-ask", json(), validate(aiAskSchema), async (req, res) => {
@@ -919,9 +978,13 @@ export function createDashboardRouter(options: DashboardRouterOptions): Router {
                 return
             }
 
-            const { question, model } = req.body as { question: string; model?: string }
+            const { question, model, history } = req.body as {
+                question: string
+                model?: string
+                history?: Array<{ role: string; content: string }>
+            }
             const context = await buildAiInsightContext(options)
-            const answer = await askGroqAi(context, question, [], model)
+            const answer = await askGroqAi(context, question, history || [], model)
             res.json({ answer })
         }
         catch (error) {

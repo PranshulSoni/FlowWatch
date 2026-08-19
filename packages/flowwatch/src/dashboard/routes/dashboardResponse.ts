@@ -117,6 +117,15 @@ export function serializeAuditLog(log: any) {
     }
 }
 
+export function serializeLog(log: any) {
+    return {
+        level: log.level,
+        message: log.message,
+        metadata: log.metadata,
+        loggedAt: asIso(log.logged_at),
+    }
+}
+
 export function serializeError(error: any) {
     return {
         id: error.id,
