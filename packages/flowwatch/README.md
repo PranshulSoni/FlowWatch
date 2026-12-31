@@ -903,7 +903,7 @@ fw.cron("cleanup-sessions").schedule("0 3 * * *").run(async () => {
 });
 
 fw.cron("sync-rates").schedule("0 * * * *").run(async () => {
-  const rates = await fetch("https://api.exchangerate.host/latest").then(r => r.json());
+  const rates = await fetch("https://allratestoday.com/api/compat/exchangerate-host/latest").then(r => r.json());
   await db.query("INSERT INTO exchange_rates ...", [...]);
 });
 ```
